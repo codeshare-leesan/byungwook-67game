@@ -1,0 +1,778 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>병욱이의 67 피하기</title>
+
+<style>
+    body {
+        margin: 0;
+        overflow: hidden;
+        background: skyblue;
+        font-family: Arial, sans-serif;
+    }
+
+    canvas {
+        display: block;
+        background: skyblue;
+    }
+
+    #info {
+        position: fixed;
+        top: 15px;
+        left: 20px;
+        font-size: 24px;
+        font-weight: bold;
+        color: white;
+        text-shadow: 2px 2px 3px #555;
+    }
+</style>
+</head>
+
+<body>
+
+<div id="info">
+    점수: <span id="score">0</span>
+</div>
+
+<canvas id="game"></canvas>
+
+<script>
+
+// ========================================
+// 캔버스 설정
+// ========================================
+
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+canvas.width = window.innerWidth;
+canvas.height = window.innerHeight;
+
+
+// ========================================
+// 플레이어 설정
+// ========================================
+
+let player = {
+    x: canvas.width / 2,
+    y: canvas.height - 100,
+    width: 40,
+    height: 70,
+    speed: 7
+};
+
+
+// ========================================
+// 게임 변수
+// ========================================
+
+let numbers = [];
+
+let score = 0;
+
+let gameOver = false;
+
+let keys = {};
+
+
+// 67이 떨어지는 간격
+let spawnTime = 700;
+
+
+// 게임이 진행된 시간
+let gameTime = 0;
+
+
+// ========================================
+// 키 입력
+// ========================================
+
+document.addEventListener("keydown", function(e) {
+
+    keys[e.key] = true;
+
+    // R키를 누르면 재시작
+    if (e.key.toLowerCase() === "r" && gameOver) {
+        restart();
+    }
+
+});
+
+document.addEventListener("keyup", function(e) {
+
+    keys[e.key] = false;
+
+});
+
+
+// ========================================
+// 67 생성
+// ========================================
+
+function create67() {
+
+    const size = 55 + Math.random() * 20;
+
+    numbers.push({
+
+        // 랜덤한 X 위치
+        x: Math.random() * (canvas.width - 100) + 20,
+
+        // 화면 위에서 시작
+        y: -80,
+
+        // 67 크기
+        size: size,
+
+        // 시간이 지날수록 조금씩 빨라짐
+        speed: 3 + Math.random() * 3 + gameTime * 0.0005
+
+    });
+
+}
+
+
+// ========================================
+// 졸라맨 그리기
+// ========================================
+
+function drawPlayer() {
+
+    ctx.strokeStyle = "black";
+
+    ctx.lineWidth = 6;
+
+    ctx.lineCap = "round";
+
+
+    // ----------------
+    // 머리
+    // ----------------
+
+    ctx.beginPath();
+
+    ctx.arc(
+        player.x,
+        player.y - 25,
+        12,
+        0,
+        Math.PI * 2
+    );
+
+    ctx.stroke();
+
+
+    // ----------------
+    // 몸
+    // ----------------
+
+    ctx.beginPath();
+
+    ctx.moveTo(
+        player.x,
+        player.y - 13
+    );
+
+    ctx.lineTo(
+        player.x,
+        player.y + 30
+    );
+
+    ctx.stroke();
+
+
+    // ----------------
+    // 왼팔
+    // ----------------
+
+    ctx.beginPath();
+
+    ctx.moveTo(
+        player.x,
+        player.y - 5
+    );
+
+    ctx.lineTo(
+        player.x - 22,
+        player.y + 10
+    );
+
+    ctx.stroke();
+
+
+    // ----------------
+    // 오른팔
+    // ----------------
+
+    ctx.beginPath();
+
+    ctx.moveTo(
+        player.x,
+        player.y - 5
+    );
+
+    ctx.lineTo(
+        player.x + 22,
+        player.y + 10
+    );
+
+    ctx.stroke();
+
+
+    // ----------------
+    // 왼다리
+    // ----------------
+
+    ctx.beginPath();
+
+    ctx.moveTo(
+        player.x,
+        player.y + 30
+    );
+
+    ctx.lineTo(
+        player.x - 20,
+        player.y + 55
+    );
+
+    ctx.stroke();
+
+
+    // ----------------
+    // 오른다리
+    // ----------------
+
+    ctx.beginPath();
+
+    ctx.moveTo(
+        player.x,
+        player.y + 30
+    );
+
+    ctx.lineTo(
+        player.x + 20,
+        player.y + 55
+    );
+
+    ctx.stroke();
+
+}
+
+
+// ========================================
+// 67 그리기
+// ========================================
+
+function draw67(number) {
+
+    ctx.font = `bold ${number.size}px Arial`;
+
+    ctx.fillStyle = "red";
+
+    ctx.strokeStyle = "white";
+
+    ctx.lineWidth = 4;
+
+
+    ctx.strokeText(
+        "67",
+        number.x,
+        number.y
+    );
+
+
+    ctx.fillText(
+        "67",
+        number.x,
+        number.y
+    );
+
+}
+
+
+// ========================================
+// 67의 실제 충돌 영역 가져오기
+// ========================================
+
+function getNumberBounds(number) {
+
+    ctx.font = `bold ${number.size}px Arial`;
+
+    const metrics = ctx.measureText("67");
+
+    // 실제 글자의 크기
+    const width = metrics.width;
+
+    const ascent =
+        metrics.actualBoundingBoxAscent || number.size * 0.75;
+
+    const descent =
+        metrics.actualBoundingBoxDescent || number.size * 0.2;
+
+    return {
+
+        left: number.x,
+
+        right: number.x + width,
+
+        top: number.y - ascent,
+
+        bottom: number.y + descent
+
+    };
+
+}
+
+
+// ========================================
+// 플레이어의 실제 충돌 영역
+// ========================================
+
+function getPlayerBounds() {
+
+    return {
+
+        // 머리와 팔까지 포함
+        left: player.x - 25,
+
+        right: player.x + 25,
+
+        // 머리 위쪽
+        top: player.y - 40,
+
+        // 다리 아래쪽
+        bottom: player.y + 60
+
+    };
+
+}
+
+
+// ========================================
+// 충돌 검사
+// ========================================
+
+function collision(number) {
+
+    const n = getNumberBounds(number);
+
+    const p = getPlayerBounds();
+
+
+    // 글자와 플레이어가 겹치는지 검사
+    return (
+
+        n.left < p.right &&
+        n.right > p.left &&
+        n.top < p.bottom &&
+        n.bottom > p.top
+
+    );
+
+}
+
+
+// ========================================
+// 게임 업데이트
+// ========================================
+
+function update() {
+
+    // 게임 오버면 움직이지 않음
+    if (gameOver) {
+        return;
+    }
+
+
+    // 게임 시간 증가
+    gameTime++;
+
+
+    // ====================================
+    // 졸라맨 이동
+    // ====================================
+
+    if (keys["ArrowLeft"]) {
+
+        player.x -= player.speed;
+
+    }
+
+
+    if (keys["ArrowRight"]) {
+
+        player.x += player.speed;
+
+    }
+
+
+    // 화면 왼쪽 밖으로 못 나가게
+    if (player.x < 25) {
+
+        player.x = 25;
+
+    }
+
+
+    // 화면 오른쪽 밖으로 못 나가게
+    if (player.x > canvas.width - 25) {
+
+        player.x = canvas.width - 25;
+
+    }
+
+
+    // ====================================
+    // 67 움직이기
+    // ====================================
+
+    for (let i = numbers.length - 1; i >= 0; i--) {
+
+        let number = numbers[i];
+
+
+        // 67 아래로 이동
+        number.y += number.speed;
+
+
+        // =================================
+        // 충돌
+        // =================================
+
+        if (collision(number)) {
+
+            gameOver = true;
+
+            break;
+
+        }
+
+
+        // =================================
+        // 67을 피했으면 점수 증가
+        // =================================
+
+        // 실제 글자의 아래쪽을 기준으로 화면 밖으로 나갔는지 확인
+        const bounds = getNumberBounds(number);
+
+        if (bounds.top > canvas.height) {
+
+            numbers.splice(i, 1);
+
+            score++;
+
+            document.getElementById("score").textContent = score;
+
+        }
+
+    }
+
+}
+
+
+// ========================================
+// 구름 그리기
+// ========================================
+
+function drawCloud(x, y) {
+
+    ctx.fillStyle = "white";
+
+
+    ctx.beginPath();
+
+
+    ctx.arc(
+        x,
+        y,
+        25,
+        0,
+        Math.PI * 2
+    );
+
+
+    ctx.arc(
+        x + 30,
+        y - 15,
+        30,
+        0,
+        Math.PI * 2
+    );
+
+
+    ctx.arc(
+        x + 65,
+        y,
+        25,
+        0,
+        Math.PI * 2
+    );
+
+
+    ctx.fill();
+
+}
+
+
+// ========================================
+// 화면 그리기
+// ========================================
+
+function draw() {
+
+    // ====================================
+    // 하늘색 배경
+    // ====================================
+
+    ctx.fillStyle = "skyblue";
+
+    ctx.fillRect(
+        0,
+        0,
+        canvas.width,
+        canvas.height
+    );
+
+
+    // ====================================
+    // 구름
+    // ====================================
+
+    drawCloud(100, 100);
+
+    drawCloud(500, 170);
+
+    drawCloud(850, 80);
+
+    drawCloud(1200, 140);
+
+
+    // ====================================
+    // 67 그리기
+    // ====================================
+
+    for (let number of numbers) {
+
+        draw67(number);
+
+    }
+
+
+    // ====================================
+    // 졸라맨 그리기
+    // ====================================
+
+    drawPlayer();
+
+
+    // ====================================
+    // 게임 오버 화면
+    // ====================================
+
+    if (gameOver) {
+
+        // 검은색 반투명 화면
+        ctx.fillStyle = "rgba(0, 0, 0, 0.55)";
+
+        ctx.fillRect(
+            0,
+            0,
+            canvas.width,
+            canvas.height
+        );
+
+
+        ctx.textAlign = "center";
+
+
+        // =================================
+        // 병욱이의 67 피하기 실패
+        // =================================
+
+        ctx.fillStyle = "white";
+
+        ctx.font = "bold 50px Arial";
+
+        ctx.fillText(
+            "병욱이의 67 피하기 실패",
+            canvas.width / 2,
+            canvas.height / 2 - 80
+        );
+
+
+        // =================================
+        // GAME OVER
+        // =================================
+
+        ctx.fillStyle = "red";
+
+        ctx.font = "bold 60px Arial";
+
+        ctx.fillText(
+            "GAME OVER!",
+            canvas.width / 2,
+            canvas.height / 2 - 10
+        );
+
+
+        // =================================
+        // 점수
+        // =================================
+
+        ctx.fillStyle = "white";
+
+        ctx.font = "bold 30px Arial";
+
+        ctx.fillText(
+            "점수: " + score,
+            canvas.width / 2,
+            canvas.height / 2 + 45
+        );
+
+
+        // =================================
+        // 다시 시작
+        // =================================
+
+        ctx.font = "24px Arial";
+
+        ctx.fillText(
+            "R 키를 눌러 다시 시작",
+            canvas.width / 2,
+            canvas.height / 2 + 95
+        );
+
+
+        ctx.textAlign = "left";
+
+    }
+
+}
+
+
+// ========================================
+// 게임 재시작
+// ========================================
+
+function restart() {
+
+    // 플레이어 위치 초기화
+    player.x = canvas.width / 2;
+
+    player.y = canvas.height - 100;
+
+
+    // 떨어지고 있던 67 삭제
+    numbers = [];
+
+
+    // 점수 초기화
+    score = 0;
+
+
+    // 게임 오버 해제
+    gameOver = false;
+
+
+    // 난이도 초기화
+    spawnTime = 700;
+
+    gameTime = 0;
+
+
+    // 점수 표시 초기화
+    document.getElementById("score").textContent = score;
+
+
+    // 67 다시 생성
+    spawn67();
+
+}
+
+
+// ========================================
+// 67을 점점 많이 생성
+// ========================================
+
+function spawn67() {
+
+    // 게임 오버면 생성 중지
+    if (gameOver) {
+
+        return;
+
+    }
+
+
+    // 67 하나 생성
+    create67();
+
+
+    // ====================================
+    // 시간이 지나면 생성 간격 감소
+    // ====================================
+
+    if (spawnTime > 150) {
+
+        spawnTime -= 10;
+
+    }
+
+
+    // 다음 67 생성
+    setTimeout(
+        spawn67,
+        spawnTime
+    );
+
+}
+
+
+// ========================================
+// 게임 루프
+// ========================================
+
+function gameLoop() {
+
+    update();
+
+    draw();
+
+    requestAnimationFrame(gameLoop);
+
+}
+
+
+// ========================================
+// 게임 시작
+// ========================================
+
+gameLoop();
+
+spawn67();
+
+
+// ========================================
+// 창 크기가 바뀌었을 때
+// ========================================
+
+window.addEventListener("resize", function() {
+
+    canvas.width = window.innerWidth;
+
+    canvas.height = window.innerHeight;
+
+
+    player.y = canvas.height - 100;
+
+    player.x = Math.min(
+        player.x,
+        canvas.width - 25
+    );
+
+});
+</script>
+
+</body>
+</html>
